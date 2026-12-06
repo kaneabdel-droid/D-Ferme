@@ -90,7 +90,11 @@ export async function updateSession(request: NextRequest) {
     pathname.startsWith('/decouvrir-delevage') ||
     pathname.startsWith('/guide') ||
     pathname.startsWith('/tarifs') ||
-    pathname.startsWith('/checkout')
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/checkout-local') ||
+    pathname.startsWith('/downloads') ||
+    pathname.startsWith('/local-app') ||
+    pathname.startsWith('/api')
 
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()

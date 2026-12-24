@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
         firstName: farmName,
         lastName: 'D-FERME',
         phone: phoneLocal,
-        redirectURL: `${siteUrl}/tarifs?local_ref=${encodeURIComponent(reference)}`,
+        redirectURL: `${siteUrl}/checkout-local?paid=1&ref=${encodeURIComponent(reference)}&plan=${encodeURIComponent(plan)}&formule=${encodeURIComponent(formule)}&montant=${montant}&client=${encodeURIComponent(farmName)}&email=${encodeURIComponent(email)}&tel=${encodeURIComponent(phoneLocal)}&postes=${maxDevices}`,
         meta: { paymentId: reference },
       }),
       signal: AbortSignal.timeout(15000),

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Shield, CheckCircle2, Clock, AlertTriangle, ArrowRight, Sparkles } from 'lucide-react'
 import { FORFAITS_ELEVAGE, type TierElevage } from '@/lib/abonnements/tiers'
+import { FacturePaiementButton } from '@/components/FacturePaiementButton'
 
 export default async function AbonnementPage({
   searchParams,
@@ -21,11 +22,19 @@ export default async function AbonnementPage({
 
   const { data: userData } = await supabase
     .from('utilisateurs')
-    .select('entreprises(nom, subscription_tier, essai_expire_le, devise)')
+    .select('entreprise_id, entreprises(nom, subscription_tier, essai_expire_le, devise)')
     .eq('id', user.id)
     .single()
 
   const entreprise = Array.isArray(userData?.entreprises) ? userData.entreprises[0] : userData?.entreprises
+  const { data: paiements } = userData?.entreprise_id
+    ? await supabase
+        .from('abonnement_paiements')
+        .select('id, niveau, montant, devise, provider, provider_reference, statut, created_at')
+        .eq('entreprise_id', userData.entreprise_id)
+        .order('created_at', { ascending: false })
+        .limit(20)
+    : { data: [] }
   const currentTier: TierElevage = (entreprise?.subscription_tier as TierElevage) || 'standard'
   const devise = entreprise?.devise || 'FCFA'
 
@@ -164,6 +173,68 @@ export default async function AbonnementPage({
           )
         })}
       </div>
+
+      {paiements && paiements.length > 0 && (
+        <div className="rounded-2xl border border-surface-border bg-surface overflow-hidden shadow-sm">
+          <div className="px-6 py-4 border-b border-surface-border">
+            <h2 className="text-lg font-bold font-heading">Historique des paiements &amp; Factures</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-background/70 text-foreground-muted text-xs uppercase">
+                <tr>
+                  <th className="px-4 py-3 text-left">Date</th>
+                  <th className="px-4 py-3 text-left">Forfait</th>
+                  <th className="px-4 py-3 text-right">Montant</th>
+                  <th className="px-4 py-3 text-left">Statut</th>
+                  <th className="px-4 py-3 text-left">Facture</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border">
+                {paiements.map((p: any) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-3 whitespace-nowrap">{new Date(p.created_at).toLocaleDateString('fr-FR')}</td>
+                    <td className="px-4 py-3 capitalize font-medium">{p.niveau}</td>
+                    <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                      {Number(p.montant || 0).toLocaleString('fr-FR')} {p.devise === 'USD' ? 'USD' : 'FCFA'}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.statut === 'completed' ? (
+                        <span className="text-success font-semibold">Payé</span>
+                      ) : p.statut === 'failed' ? (
+                        <span className="text-danger font-semibold">Échoué</span>
+                      ) : (
+                        <span className="text-warning font-semibold">En attente</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.statut !== 'failed' && (
+                        <FacturePaiementButton
+                          variant="compact"
+                          label={p.statut === 'completed' ? 'Facture' : 'Proforma'}
+                          data={{
+                            reference: p.provider_reference || p.id,
+                            dateEmission: p.created_at,
+                            produit: 'D-FERME',
+                            type: 'saas',
+                            offre: `Abonnement SaaS ${p.niveau}`,
+                            montant: Number(p.montant || 0),
+                            devise: p.devise || 'FCFA',
+                            moyenPaiement: p.provider || 'maketou',
+                            statut: p.statut === 'completed' ? 'paye' : 'en_attente',
+                            clientNom: entreprise?.nom || 'Exploitation D-FERME',
+                            clientEmail: user.email ?? null,
+                          }}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
